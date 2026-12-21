@@ -25,7 +25,9 @@
   nav a:hover { text-decoration: underline; }
   .who { color: var(--muted); font-size: 15px; }
   .who button { margin-left: 6px; }
-  main { max-width: 780px; margin: 0 auto; padding: 24px 20px 80px; }
+  main { max-width: 780px; margin: 0 auto; padding: 24px 20px 30px; }
+  footer { max-width: 780px; margin: 0 auto; padding: 0 20px 40px; font-size: 15px; }
+  footer a { color: var(--muted); }
   h1 { font-size: 26px; line-height: 1.25; margin: 0 0 18px; }
   h2 { font-size: 19px; margin: 26px 0 8px; }
   h3 { font-size: 17px; margin: 20px 0 6px; }
@@ -90,6 +92,7 @@
   </div>
 </header>
 <main id="app"></main>
+<footer><a href="privacy.html" id="privacy"></a></footer>
 
 <script>
 const app = document.getElementById('app');
@@ -112,6 +115,7 @@ const TEXT = {
     intro: (n) => `Перед вами настоящие решения из прошлого: сделки, покупки, вложения. Названий нет, исход известен.
       Вы читаете короткую вводную, задаёте аналитику до ${n} вопросов и отвечаете «да» или «нет».`,
     intro2: 'Аналитик знает только то, что было известно в тот день. О будущем он не скажет.',
+    privacy: 'Конфиденциальность',
     nameNote: 'Без Google счёт сохранится только в этом браузере.', or: 'Или без входа:',
     pickName: 'Как вас показывать в таблице?', save: 'Сохранить',
     keep: 'Войдите через Google, чтобы продолжить с другого устройства и не потерять счёт.',
@@ -141,6 +145,7 @@ const TEXT = {
     intro: (n) => `These are real decisions from the past: deals, acquisitions, investments. The names are removed, the outcome is known.
       You read a short brief, ask the analyst up to ${n} questions, and answer yes or no.`,
     intro2: 'The analyst knows only what was known on that day and will not tell you about the future.',
+    privacy: 'Privacy',
     nameNote: 'Without Google your score is kept only in this browser.', or: 'Or play without signing in:',
     pickName: 'What name should the leaderboard show?', save: 'Save',
     keep: 'Sign in with Google to continue on another device and keep your score.',
@@ -290,6 +295,7 @@ function renderHeader() {
   document.getElementById('brand').textContent = t.brand;
   document.getElementById('nav-case').textContent = t.navCase;
   document.getElementById('nav-done').textContent = t.navDone;
+  document.getElementById('privacy').textContent = t.privacy;
   document.getElementById('nav-top').textContent = t.top;
   document.getElementById('lang').textContent = t.other;
   who.innerHTML = player ? `${esc(player)} <button class="link" id="logout">${t.change}</button>` : '';
