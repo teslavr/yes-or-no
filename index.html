@@ -93,6 +93,13 @@ const app = document.getElementById('app');
 const who = document.getElementById('who');
 let config = { questionLimit: 5, agent: 'search' };
 let player = localStorage.getItem('dg.player') || '';
+let loginError = '';
+// Ключ этого браузера: по нему сервер узнаёт, что имя ваше.
+let token = localStorage.getItem('dg.token');
+if (!token) {
+  token = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem('dg.token', token);
+}
 
 // На GitHub Pages лежит только страница, кейсы и аналитик на Cloudflare.
 const API = location.hostname.endsWith('.github.io') ? 'https://da-ili-net.yggdra.workers.dev' : '';
@@ -103,6 +110,7 @@ const TEXT = {
     intro: (n) => `Перед вами настоящие решения из прошлого: сделки, покупки, вложения. Названий нет, исход известен.
       Вы читаете короткую вводную, задаёте аналитику до ${n} вопросов и отвечаете «да» или «нет».`,
     intro2: 'Аналитик знает только то, что было известно в тот день. О будущем он не скажет.',
+    nameNote: 'Имя закрепится за этим браузером, ваш счёт хранится под ним.',
     name: 'Ваше имя для таблицы', play: 'Играть', needName: 'Введите имя.',
     score: (r, n) => `Ваш счёт: ${r} из ${n}.`, noScore: 'Вы ещё не ответили ни на один кейс.',
     ok: 'верно', bad: 'неверно', started: 'начат', fresh: 'новый', noCases: 'Кейсов пока нет.',
@@ -126,6 +134,7 @@ const TEXT = {
     intro: (n) => `These are real decisions from the past: deals, acquisitions, investments. The names are removed, the outcome is known.
       You read a short brief, ask the analyst up to ${n} questions, and answer yes or no.`,
     intro2: 'The analyst knows only what was known on that day and will not tell you about the future.',
+    nameNote: 'The name will be tied to this browser, and your score is kept under it.',
     name: 'Your player name', play: 'Play', needName: 'Enter a name.',
     score: (r, n) => `Your score: ${r} out of ${n}.`, noScore: 'You have not answered any cases yet.',
     ok: 'correct', bad: 'wrong', started: 'started', fresh: 'new', noCases: 'No cases yet.',
@@ -201,13 +210,21 @@ async function call(path, body) {
   const url = `${API}${path}${path.includes('?') ? '&' : '?'}lang=${lang}`;
   let res;
   try {
+    const headers = { 'X-Player-Token': token };
     res = await fetch(url, body
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-      : undefined);
+      ? { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : { headers });
   } catch {
     throw new Error(t.offline);
   }
   const data = await res.json().catch(() => ({}));
+  if (data.code === 'nameTaken') {
+    player = '';
+    localStorage.removeItem('dg.player');
+    loginError = data.error;
+    renderHeader();
+    viewLogin();
+  }
   if (!res.ok) throw new Error(data.error || t.serverError);
   return data;
 }
@@ -237,17 +254,27 @@ function viewLogin() {
     <div class="card">
       <p>${t.intro(config.questionLimit)}</p>
       <p>${t.intro2}</p>
+      <p class="muted">${t.nameNote}</p>
       <form id="login" class="row">
         <input type="text" id="name" maxlength="24" placeholder="${t.name}" autocomplete="nickname" autofocus>
         <button class="primary">${t.play}</button>
       </form>
-      <div class="error" id="err"></div>
+      <div class="error" id="err">${esc(loginError)}</div>
     </div>`;
-  document.getElementById('login').onsubmit = (e) => {
+  loginError = '';
+  document.getElementById('login').onsubmit = async (e) => {
     e.preventDefault();
     const name = document.getElementById('name').value.trim().replace(/\s+/g, ' ');
     if (!name) { document.getElementById('err').textContent = t.needName; return; }
-    player = name;
+    const btn = e.target.querySelector('button');
+    btn.disabled = true;
+    try {
+      player = (await call('/api/login', { player: name })).player;
+    } catch (e2) {
+      btn.disabled = false;
+      document.getElementById('err').textContent = e2.message;
+      return;
+    }
     localStorage.setItem('dg.player', player);
     renderHeader();
     route();
@@ -423,6 +450,7 @@ async function route() {
     else if (hash === '/top') await viewTop();
     else await viewList();
   } catch (e) {
+    if (!player) return; // имя занято: уже показан вход
     app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><p><a href="#/">${t.back}</a></p></div>`;
   }
 }
