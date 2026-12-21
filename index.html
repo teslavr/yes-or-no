@@ -101,7 +101,9 @@ let config = { questionLimit: 5, agent: 'search' };
 let player = localStorage.getItem('dg.player') || '';
 let loginError = '';
 // Ключ этого браузера: по нему сервер узнаёт, что имя ваше.
+const AUTHOR = 'lavrinson@gmail.com';
 const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const firstVisit = !localStorage.getItem('dg.token');
 let token = localStorage.getItem('dg.token') || newToken();
 localStorage.setItem('dg.token', token);
 let viaGoogle = Boolean(localStorage.getItem('dg.google'));
@@ -119,8 +121,9 @@ const TEXT = {
     nameNote: 'Без Google счёт сохранится только в этом браузере.', or: 'Или без входа:',
     pickName: 'Как вас показывать в таблице?', save: 'Сохранить',
     keep: 'Войдите через Google, чтобы продолжить с другого устройства и не потерять счёт.',
-    step: (n, total) => `Кейс ${n} из ${total}`, next: 'Следующий кейс',
-    allDone: 'Вы прошли все кейсы', allDoneText: (r, n) => `Верных решений: ${r} из ${n}. Новые кейсы появятся на этой же странице.`,
+    next: 'Следующий кейс',
+    allDone: 'Пока новых кейсов нет', allDoneText: (r, n) => `Верных решений: ${r} из ${n}. Новые кейсы появятся на этой странице.`,
+    support: 'Вы можете поддержать проект, связавшись с автором:',
     toCase: 'К текущему кейсу',
     name: 'Ваше имя для таблицы', play: 'Играть', needName: 'Введите имя.',
     score: (r, n) => `Ваш счёт: ${r} из ${n}.`, noScore: 'Вы ещё не ответили ни на один кейс.',
@@ -149,8 +152,9 @@ const TEXT = {
     nameNote: 'Without Google your score is kept only in this browser.', or: 'Or play without signing in:',
     pickName: 'What name should the leaderboard show?', save: 'Save',
     keep: 'Sign in with Google to continue on another device and keep your score.',
-    step: (n, total) => `Case ${n} of ${total}`, next: 'Next case',
-    allDone: 'You have played every case', allDoneText: (r, n) => `Correct decisions: ${r} out of ${n}. New cases will appear on this page.`,
+    next: 'Next case',
+    allDone: 'No new cases yet', allDoneText: (r, n) => `Correct decisions: ${r} out of ${n}. New cases will appear on this page.`,
+    support: 'You can support the project by contacting the author:',
     toCase: 'To the current case',
     name: 'Your player name', play: 'Play', needName: 'Enter a name.',
     score: (r, n) => `Your score: ${r} out of ${n}.`, noScore: 'You have not answered any cases yet.',
@@ -365,20 +369,20 @@ function viewPickName(credential, suggest) {
 
 async function viewNext() {
   const r = await call('/api/next?player=' + encodeURIComponent(player));
-  if (r.case) return drawCase(r.case, t.step(r.done + 1, r.total));
-  app.innerHTML = `<h1>${t.allDone}</h1><div class="card"><p>${t.allDoneText(r.right, r.total)}</p></div>${gameFeedback()}`;
+  if (r.case) return drawCase(r.case);
+  app.innerHTML = `<h1>${t.allDone}</h1><div class="card"><p>${t.allDoneText(r.right, r.done)}</p><p>${t.support} <a href="mailto:${AUTHOR}">${AUTHOR}</a></p></div>${gameFeedback()}`;
   bindGameFeedback();
 }
 
 async function viewDone() {
-  const { cases, total } = await call('/api/cases?player=' + encodeURIComponent(player));
+  const { cases, more } = await call('/api/cases?player=' + encodeURIComponent(player));
   const right = cases.filter((c) => c.correct).length;
   const chip = (c) => c.correct ? `<span class="chip ok">${t.ok}</span>` : `<span class="chip bad">${t.bad}</span>`;
   app.innerHTML = `
     <h1>${t.navDone}</h1>
     <p class="muted">${cases.length ? t.score(right, cases.length) : t.noScore}</p>
     <div class="list">${cases.map((c) => `<a href="#/case/${esc(c.id)}"><span class="t">${esc(c.title)}</span>${chip(c)}</a>`).reverse().join('')}</div>
-    ${cases.length < total ? `<p><a href="#/">${t.toCase}</a></p>` : ''}
+    ${more ? `<p><a href="#/">${t.toCase}</a></p>` : ''}
     ${config.googleClientId && !viaGoogle ? `<div class="card"><p>${t.keep}</p><div id="gbtn"></div><div class="error" id="err"></div></div>` : ''}
     ${gameFeedback()}`;
   bindGameFeedback();
@@ -415,9 +419,9 @@ async function viewCase(id) {
   drawCase(c);
 }
 
-function drawCase(c, step = '') {
+function drawCase(c) {
   const qa = c.qa.map((x) => `<p class="q">${esc(x.q)}</p><div class="a">${md(x.a)}</div>`).join('');
-  let html = `${step ? `<p class="muted">${step}</p>` : ''}<h1>${esc(c.title)}</h1>`;
+  let html = `<h1>${esc(c.title)}</h1>`;
   if (c.answer) {
     const s = c.stats;
     const share = s.total ? Math.round((100 * s.yes) / s.total) : 0;
@@ -502,7 +506,7 @@ function drawCase(c, step = '') {
       const r = await call('/api/ask', { id: c.id, player, question });
       c.qa.push({ q: question, a: r.answer });
       c.questionsLeft = r.questionsLeft;
-      drawCase(c, step);
+      drawCase(c);
       const q = document.getElementById('q');
       if (q && !q.disabled) q.focus();
     } catch (e2) {
@@ -564,7 +568,7 @@ document.getElementById('lang').onclick = () => {
 };
 window.addEventListener('hashchange', route);
 (async () => {
-  try { config = await call('/api/config'); } catch {}
+  try { config = await call(firstVisit ? '/api/config?new=1' : '/api/config'); } catch {}
   renderHeader();
   route();
 })();
