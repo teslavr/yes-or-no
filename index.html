@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Да или нет · Yes or No</title>
+<meta name="description" content="Игра на решения: настоящие сделки прошлого без названий. A decision game: real past deals with the names removed.">
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1d1c1a; --muted: #6b675f; --line: #e2ded4;
+    --accent: #1f4f8f; --yes: #1d7a4a; --no: #b23a2e; --soft: #efece4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151618; --card: #1e2023; --ink: #ecebe7; --muted: #9a978f; --line: #303338;
+      --accent: #7fb0ee; --yes: #58c48c; --no: #ef8072; --soft: #26292d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  header { border-bottom: 1px solid var(--line); background: var(--card); }
+  .bar { max-width: 780px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 19px; text-decoration: none; color: var(--ink); margin-right: auto; }
+  nav a { color: var(--accent); text-decoration: none; margin-left: 16px; }
+  nav a:hover { text-decoration: underline; }
+  .who { color: var(--muted); font-size: 15px; }
+  .who button { margin-left: 6px; }
+  main { max-width: 780px; margin: 0 auto; padding: 24px 20px 80px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 18px; }
+  h2 { font-size: 19px; margin: 26px 0 8px; }
+  h3 { font-size: 17px; margin: 20px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; margin-bottom: 18px; }
+  .card > :first-child { margin-top: 0; }
+  .card > :last-child { margin-bottom: 0; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 0 0 14px; font-size: 15.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  button, input { font: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 8px 16px; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.link { border: 0; background: none; color: var(--accent); padding: 0; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  textarea { width: 100%; margin: 12px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--ink); font: inherit; resize: vertical; }
+  button.rate.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  input[type=text] { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+  .row { display: flex; gap: 10px; }
+  .row input { flex: 1; min-width: 0; }
+  #login { flex-wrap: wrap; }
+  #login input { flex: 1 1 160px; }
+  .muted { color: var(--muted); font-size: 15px; }
+  .list a { display: flex; align-items: baseline; gap: 12px; padding: 14px 18px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; margin-bottom: 10px; text-decoration: none; color: var(--ink); }
+  .list a:hover { border-color: var(--muted); }
+  .list .t { flex: 1; }
+  .chip { font-size: 14px; white-space: nowrap; color: var(--muted); }
+  .chip.ok { color: var(--yes); font-weight: 600; }
+  .chip.bad { color: var(--no); font-weight: 600; }
+  .qa .q { font-weight: 600; margin: 0 0 4px; }
+  .qa .a { margin: 0 0 16px; padding-left: 14px; border-left: 3px solid var(--line); }
+  .qa .a > :last-child { margin-bottom: 0; }
+  .decide { display: flex; gap: 12px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
+  .decide button.big { font-size: 20px; font-weight: 700; padding: 12px 38px; color: #fff; border: 0; }
+  .decide .yes { background: var(--yes); }
+  .decide .no { background: var(--no); }
+  @media (prefers-color-scheme: dark) { .decide button.big { color: #10131a; } }
+  .verdict { font-size: 22px; font-weight: 700; margin: 0 0 6px; }
+  .verdict.ok { color: var(--yes); }
+  .verdict.bad { color: var(--no); }
+  .error { color: var(--no); margin: 10px 0; min-height: 1.2em; }
+  .right { text-align: right; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="brand" href="#/" id="brand"></a>
+    <nav><a href="#/" id="nav-cases"></a><a href="#/top" id="nav-top"></a></nav>
+    <span class="who" id="who"></span>
+    <button class="link" id="lang"></button>
+  </div>
+</header>
+<main id="app"></main>
+
+<script>
+const app = document.getElementById('app');
+const who = document.getElementById('who');
+let config = { questionLimit: 5, agent: 'search' };
+let player = localStorage.getItem('dg.player') || '';
+
+// На GitHub Pages лежит только страница, кейсы и аналитик на Cloudflare.
+const API = location.hostname.endsWith('.github.io') ? 'https://da-ili-net.yggdra.workers.dev' : '';
+
+const TEXT = {
+  ru: {
+    brand: 'Да или нет', cases: 'Кейсы', top: 'Таблица', other: 'English', change: 'сменить',
+    intro: (n) => `Перед вами настоящие решения из прошлого: сделки, покупки, вложения. Названий нет, исход известен.
+      Вы читаете короткую вводную, задаёте аналитику до ${n} вопросов и отвечаете «да» или «нет».`,
+    intro2: 'Аналитик знает только то, что было известно в тот день. О будущем он не скажет.',
+    name: 'Ваше имя для таблицы', play: 'Играть', needName: 'Введите имя.',
+    score: (r, n) => `Ваш счёт: ${r} из ${n}.`, noScore: 'Вы ещё не ответили ни на один кейс.',
+    ok: 'верно', bad: 'неверно', started: 'начат', fresh: 'новый', noCases: 'Кейсов пока нет.',
+    left: (n) => n ? `${n} ${plural(n, 'вопрос', 'вопроса', 'вопросов')} осталось` : 'вопросы закончились',
+    fbTitle: 'Отзыв об игре', fbHint: 'Что понравилось, что раздражало, чего не хватает. Читает автор игры.',
+    send: 'Отправить', thanks: 'Спасибо, отзыв сохранён.',
+    right: 'Верно', wrong: 'Неверно', yes: 'Да', no: 'Нет',
+    said: (a, share, y, t) => `Вы ответили «${a === 'yes' ? 'да' : 'нет'}». «Да» сказали ${share}% игроков (${y} из ${t}).`,
+    howCase: 'Как вам кейс?', liked: 'Понравился', disliked: 'Не понравился',
+    commentHint: 'Что было интересно, что мешало, где кейс показался нечестным', sendFb: 'Отправить отзыв',
+    back: 'К списку кейсов', seen: 'Что вы видели', yourQs: 'Ваши вопросы',
+    noModel: 'Модель не подключена: аналитик отвечает строками из материалов по ключевым словам.',
+    askTitle: 'Вопросы аналитику', yourQ: 'Ваш вопрос', noQs: 'Вопросы закончились', ask: 'Спросить', asking: 'Аналитик отвечает…',
+    decision: 'Ваше решение', final: (a) => `Ответ «${a === 'yes' ? 'да' : 'нет'}» окончательный.`, confirm: 'Подтвердить', undo: 'Назад',
+    topHint: 'Доля верных решений. Чем больше кейсов сыграно, тем меньше в ней везения.',
+    player: 'Игрок', played: 'Сыграно', share: 'Доля', nobody: 'Пока никто не ответил.',
+    serverError: 'Ошибка сервера', offline: 'Сервер игры не отвечает. Проверьте связь; из России может понадобиться VPN.',
+  },
+  en: {
+    brand: 'Yes or No', cases: 'Cases', top: 'Leaderboard', other: 'Русский', change: 'change',
+    intro: (n) => `These are real decisions from the past: deals, acquisitions, investments. The names are removed, the outcome is known.
+      You read a short brief, ask the analyst up to ${n} questions, and answer yes or no.`,
+    intro2: 'The analyst knows only what was known on that day and will not tell you about the future.',
+    name: 'Your player name', play: 'Play', needName: 'Enter a name.',
+    score: (r, n) => `Your score: ${r} out of ${n}.`, noScore: 'You have not answered any cases yet.',
+    ok: 'correct', bad: 'wrong', started: 'started', fresh: 'new', noCases: 'No cases yet.',
+    left: (n) => n ? `${n} ${n === 1 ? 'question' : 'questions'} left` : 'no questions left',
+    fbTitle: 'Feedback on the game', fbHint: 'What you liked, what annoyed you, what is missing. The author reads this.',
+    send: 'Send', thanks: 'Thank you, your feedback is saved.',
+    right: 'Correct', wrong: 'Wrong', yes: 'Yes', no: 'No',
+    said: (a, share, y, t) => `You answered ${a}. ${share}% of players said yes (${y} out of ${t}).`,
+    howCase: 'How was this case?', liked: 'Liked it', disliked: 'Did not like it',
+    commentHint: 'What was interesting, what got in the way, where the case felt unfair', sendFb: 'Send feedback',
+    back: 'Back to the cases', seen: 'What you saw', yourQs: 'Your questions',
+    noModel: 'No model is connected: the analyst answers with matching lines from the materials, in Russian.',
+    askTitle: 'Ask the analyst', yourQ: 'Your question', noQs: 'No questions left', ask: 'Ask', asking: 'The analyst is answering…',
+    decision: 'Your decision', final: (a) => `Your answer, ${a}, is final.`, confirm: 'Confirm', undo: 'Back',
+    topHint: 'Share of correct decisions. The more cases played, the less luck there is in it.',
+    player: 'Player', played: 'Played', share: 'Share', nobody: 'Nobody has answered yet.',
+    serverError: 'Server error', offline: 'The game server is not responding. Check your connection and try again.',
+  },
+};
+let lang = localStorage.getItem('dg.lang');
+if (!TEXT[lang]) lang = (navigator.languages || [navigator.language]).some((l) => /^ru\b/i.test(l)) ? 'ru' : 'en';
+let t = TEXT[lang];
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Небольшой разбор Markdown: заголовки, списки, таблицы, жирный, линии.
+function md(src) {
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const lines = String(src).replace(/\r/g, '').split('\n');
+  const out = [];
+  const isBlock = (l) => /^(#{1,4}\s|---+\s*$|\s*[-*]\s+|\s*\d+\.\s+|\s*\|)/.test(l);
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim() || l.trim() === '&nbsp;') { i++; continue; }
+    const h = l.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { const n = Math.min(4, h[1].length + 1); out.push(`<h${n}>${inline(h[2])}</h${n}>`); i++; continue; }
+    if (/^---+\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
+    if (l.trim().startsWith('|')) {
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        rows.push(lines[i++].trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+      }
+      const sep = (r) => r.every((c) => /^:?-+:?$/.test(c));
+      let head = null;
+      if (rows.length > 1 && sep(rows[1])) { head = rows[0]; rows.splice(0, 2); }
+      let t = '<div class="scroll"><table>';
+      if (head && head.some((c) => c)) t += '<thead><tr>' + head.map((c) => `<th>${inline(c)}</th>`).join('') + '</tr></thead>';
+      t += '<tbody>' + rows.filter((r) => !sep(r)).map((r) => '<tr>' + r.map((c) => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+      out.push(t);
+      continue;
+    }
+    if (/^\s*[-*]\s+/.test(l)) {
+      const items = [];
+      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*]\s+/, ''));
+      out.push('<ul>' + items.map((x) => `<li>${inline(x)}</li>`).join('') + '</ul>');
+      continue;
+    }
+    if (/^\s*\d+\.\s+/.test(l)) {
+      const items = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*\d+\.\s+/, ''));
+      out.push('<ol>' + items.map((x) => `<li>${inline(x)}</li>`).join('') + '</ol>');
+      continue;
+    }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !isBlock(lines[i])) para.push(lines[i++].trim());
+    out.push(`<p>${inline(para.join(' '))}</p>`);
+  }
+  return out.join('\n');
+}
+
+async function call(path, body) {
+  const url = `${API}${path}${path.includes('?') ? '&' : '?'}lang=${lang}`;
+  let res;
+  try {
+    res = await fetch(url, body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : undefined);
+  } catch {
+    throw new Error(t.offline);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || t.serverError);
+  return data;
+}
+
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return one;
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return few;
+  return many;
+}
+
+function renderHeader() {
+  document.documentElement.lang = lang;
+  document.title = t.brand;
+  document.getElementById('brand').textContent = t.brand;
+  document.getElementById('nav-cases').textContent = t.cases;
+  document.getElementById('nav-top').textContent = t.top;
+  document.getElementById('lang').textContent = t.other;
+  who.innerHTML = player ? `${esc(player)} <button class="link" id="logout">${t.change}</button>` : '';
+  const b = document.getElementById('logout');
+  if (b) b.onclick = () => { player = ''; localStorage.removeItem('dg.player'); renderHeader(); route(); };
+}
+
+function viewLogin() {
+  app.innerHTML = `
+    <h1>${t.brand}</h1>
+    <div class="card">
+      <p>${t.intro(config.questionLimit)}</p>
+      <p>${t.intro2}</p>
+      <form id="login" class="row">
+        <input type="text" id="name" maxlength="24" placeholder="${t.name}" autocomplete="nickname" autofocus>
+        <button class="primary">${t.play}</button>
+      </form>
+      <div class="error" id="err"></div>
+    </div>`;
+  document.getElementById('login').onsubmit = (e) => {
+    e.preventDefault();
+    const name = document.getElementById('name').value.trim().replace(/\s+/g, ' ');
+    if (!name) { document.getElementById('err').textContent = t.needName; return; }
+    player = name;
+    localStorage.setItem('dg.player', player);
+    renderHeader();
+    route();
+  };
+}
+
+async function viewList() {
+  const { cases } = await call('/api/cases?player=' + encodeURIComponent(player));
+  const done = cases.filter((c) => c.status === 'done');
+  const right = done.filter((c) => c.correct).length;
+  const score = done.length ? t.score(right, done.length) : t.noScore;
+  const chip = (c) => c.status === 'done'
+    ? (c.correct ? `<span class="chip ok">${t.ok}</span>` : `<span class="chip bad">${t.bad}</span>`)
+    : c.status === 'open' ? `<span class="chip">${t.started}, ${t.left(c.questionsLeft)}</span>` : `<span class="chip">${t.fresh}</span>`;
+  app.innerHTML = `
+    <h1>${t.cases}</h1>
+    <p class="muted">${score}</p>
+    <div class="list">${cases.map((c) => `<a href="#/case/${esc(c.id)}"><span class="t">${esc(c.title)}</span>${chip(c)}</a>`).join('') ||
+      `<p>${t.noCases}</p>`}</div>
+    <div class="card">
+      <h2>${t.fbTitle}</h2>
+      <p class="muted">${t.fbHint}</p>
+      <textarea id="game-fb" maxlength="2000" rows="3"></textarea>
+      <button id="send-game-fb">${t.send}</button> <span class="muted" id="game-fb-note"></span>
+    </div>`;
+  document.getElementById('send-game-fb').onclick = async () => {
+    const box = document.getElementById('game-fb');
+    const note = document.getElementById('game-fb-note');
+    try {
+      await call('/api/feedback', { id: 'game', player, comment: box.value });
+      box.value = '';
+      note.textContent = t.thanks;
+    } catch (e) { note.textContent = e.message; }
+  };
+}
+
+async function viewCase(id) {
+  const c = await call(`/api/case?id=${encodeURIComponent(id)}&player=${encodeURIComponent(player)}`);
+  drawCase(c);
+}
+
+function drawCase(c) {
+  const qa = c.qa.map((x) => `<p class="q">${esc(x.q)}</p><div class="a">${md(x.a)}</div>`).join('');
+  let html = `<h1>${esc(c.title)}</h1>`;
+  if (c.answer) {
+    const s = c.stats;
+    const share = s.total ? Math.round((100 * s.yes) / s.total) : 0;
+    html += `
+      <div class="card">
+        <p class="verdict ${c.correct ? 'ok' : 'bad'}">${c.correct ? t.right : t.wrong}</p>
+        <p>${t.said(c.answer, share, s.yes, s.total)}</p>
+      </div>
+      <div class="card">${md(c.outcome)}</div>
+      <div class="card">
+        <h2>${t.howCase}</h2>
+        <div class="decide">
+          <button class="rate ${c.rating === 'up' ? 'on' : ''}" data-r="up">${t.liked}</button>
+          <button class="rate ${c.rating === 'down' ? 'on' : ''}" data-r="down">${t.disliked}</button>
+        </div>
+        <textarea id="comment" maxlength="2000" rows="3" placeholder="${t.commentHint}">${esc(c.comment || '')}</textarea>
+        <button id="send-comment">${t.sendFb}</button> <span class="muted" id="fb-note"></span>
+      </div>
+      <p><a href="#/">${t.back}</a></p>
+      <h2>${t.seen}</h2>
+      <div class="card">${md(c.brief)}</div>
+      ${qa ? `<div class="card qa"><h2>${t.yourQs}</h2>${qa}</div>` : ''}`;
+    app.innerHTML = html;
+    const note = document.getElementById('fb-note');
+    document.querySelectorAll('button.rate').forEach((b) => {
+      b.onclick = async () => {
+        const rating = c.rating === b.dataset.r ? null : b.dataset.r;
+        try {
+          const r = await call('/api/feedback', { id: c.id, player, rating });
+          c.rating = r.rating;
+          document.querySelectorAll('button.rate').forEach((x) => x.classList.toggle('on', x.dataset.r === c.rating));
+          note.textContent = '';
+        } catch (e) { note.textContent = e.message; }
+      };
+    });
+    document.getElementById('send-comment').onclick = async () => {
+      try {
+        const r = await call('/api/feedback', { id: c.id, player, comment: document.getElementById('comment').value });
+        c.comment = r.comment;
+        note.textContent = t.thanks;
+      } catch (e) { note.textContent = e.message; }
+    };
+    return;
+  }
+  html += `<div class="card">${md(c.brief)}</div>`;
+  const note = config.agent === 'search'
+    ? `<p class="muted">${t.noModel}</p>` : '';
+  html += `
+    <div class="card qa">
+      <h2>${t.askTitle}</h2>
+      ${note}
+      ${qa}
+      <form id="ask" class="row">
+        <input type="text" id="q" maxlength="500" placeholder="${c.questionsLeft ? t.yourQ : t.noQs}" ${c.questionsLeft ? '' : 'disabled'}>
+        <button ${c.questionsLeft ? '' : 'disabled'}>${t.ask}</button>
+      </form>
+      <p class="muted" id="left" style="margin-top:8px">${t.left(c.questionsLeft)[0].toUpperCase() + t.left(c.questionsLeft).slice(1)}.</p>
+      <div class="error" id="err"></div>
+    </div>
+    <div class="card">
+      <h2>${t.decision}</h2>
+      <div class="decide" id="decide">
+        <button class="big yes" data-a="yes">${t.yes}</button>
+        <button class="big no" data-a="no">${t.no}</button>
+      </div>
+    </div>`;
+  app.innerHTML = html;
+
+  const err = document.getElementById('err');
+  const form = document.getElementById('ask');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('q');
+    const question = input.value.trim();
+    if (!question) return;
+    const btn = form.querySelector('button');
+    input.disabled = btn.disabled = true;
+    btn.textContent = t.asking;
+    err.textContent = '';
+    try {
+      const r = await call('/api/ask', { id: c.id, player, question });
+      c.qa.push({ q: question, a: r.answer });
+      c.questionsLeft = r.questionsLeft;
+      drawCase(c);
+      const q = document.getElementById('q');
+      if (q && !q.disabled) q.focus();
+    } catch (e2) {
+      input.disabled = btn.disabled = false;
+      btn.textContent = t.ask;
+      err.textContent = e2.message;
+    }
+  };
+
+  const decide = document.getElementById('decide');
+  const first = decide.innerHTML;
+  const bind = () => decide.querySelectorAll('button[data-a]').forEach((b) => { b.onclick = () => confirmAnswer(b.dataset.a); });
+  function confirmAnswer(a) {
+    decide.innerHTML = `<span>${t.final(a)}</span>
+      <button class="primary" id="go">${t.confirm}</button><button id="back">${t.undo}</button>`;
+    document.getElementById('back').onclick = () => { decide.innerHTML = first; bind(); };
+    document.getElementById('go').onclick = async () => {
+      try {
+        drawCase(await call('/api/answer', { id: c.id, player, answer: a }));
+        window.scrollTo({ top: 0 });
+      } catch (e2) { err.textContent = e2.message; }
+    };
+  }
+  bind();
+}
+
+async function viewTop() {
+  const { rows } = await call('/api/leaderboard');
+  app.innerHTML = `
+    <h1>${t.top}</h1>
+    <p class="muted">${t.topHint}</p>
+    ${rows.length ? `<div class="card scroll"><table>
+      <thead><tr><th>${t.player}</th><th class="right">${t.right}</th><th class="right">${t.played}</th><th class="right">${t.share}</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="right">${r.right}</td><td class="right">${r.played}</td>
+        <td class="right">${Math.round((100 * r.right) / r.played)}%</td></tr>`).join('')}</tbody></table></div>`
+      : `<p>${t.nobody}</p>`}`;
+}
+
+async function route() {
+  if (!player) return viewLogin();
+  const hash = location.hash.replace(/^#/, '') || '/';
+  try {
+    const m = hash.match(/^\/case\/(\d+)$/);
+    if (m) await viewCase(m[1]);
+    else if (hash === '/top') await viewTop();
+    else await viewList();
+  } catch (e) {
+    app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><p><a href="#/">${t.back}</a></p></div>`;
+  }
+}
+
+document.getElementById('lang').onclick = () => {
+  lang = lang === 'ru' ? 'en' : 'ru';
+  t = TEXT[lang];
+  localStorage.setItem('dg.lang', lang);
+  renderHeader();
+  route();
+};
+window.addEventListener('hashchange', route);
+(async () => {
+  try { config = await call('/api/config'); } catch {}
+  renderHeader();
+  route();
+})();
+</script>
+</body>
+</html>
