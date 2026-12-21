@@ -21,6 +21,7 @@
   .bar { max-width: 780px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
   .brand { font-weight: 700; font-size: 19px; text-decoration: none; color: var(--ink); margin-right: auto; }
   nav a { color: var(--accent); text-decoration: none; margin-left: 16px; }
+  nav a:first-child { margin-left: 0; }
   nav a:hover { text-decoration: underline; }
   .who { color: var(--muted); font-size: 15px; }
   .who button { margin-left: 6px; }
@@ -75,13 +76,15 @@
   .verdict.bad { color: var(--no); }
   .error { color: var(--no); margin: 10px 0; min-height: 1.2em; }
   .right { text-align: right; }
+  .or { margin: 16px 0 10px; }
+  #gbtn { min-height: 44px; }
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
     <a class="brand" href="#/" id="brand"></a>
-    <nav><a href="#/" id="nav-cases"></a><a href="#/top" id="nav-top"></a></nav>
+    <nav><a href="#/" id="nav-case"></a><a href="#/done" id="nav-done"></a><a href="#/top" id="nav-top"></a></nav>
     <span class="who" id="who"></span>
     <button class="link" id="lang"></button>
   </div>
@@ -95,25 +98,29 @@ let config = { questionLimit: 5, agent: 'search' };
 let player = localStorage.getItem('dg.player') || '';
 let loginError = '';
 // Ключ этого браузера: по нему сервер узнаёт, что имя ваше.
-let token = localStorage.getItem('dg.token');
-if (!token) {
-  token = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  localStorage.setItem('dg.token', token);
-}
+const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
+let token = localStorage.getItem('dg.token') || newToken();
+localStorage.setItem('dg.token', token);
+let viaGoogle = Boolean(localStorage.getItem('dg.google'));
 
 // На GitHub Pages лежит только страница, кейсы и аналитик на Cloudflare.
 const API = location.hostname.endsWith('.github.io') ? 'https://da-ili-net.yggdra.workers.dev' : '';
 
 const TEXT = {
   ru: {
-    brand: 'Да или нет', cases: 'Кейсы', top: 'Таблица', other: 'English', change: 'сменить',
+    brand: 'Да или нет', navCase: 'Кейс', navDone: 'Пройденные', top: 'Таблица', other: 'English', change: 'сменить',
     intro: (n) => `Перед вами настоящие решения из прошлого: сделки, покупки, вложения. Названий нет, исход известен.
       Вы читаете короткую вводную, задаёте аналитику до ${n} вопросов и отвечаете «да» или «нет».`,
     intro2: 'Аналитик знает только то, что было известно в тот день. О будущем он не скажет.',
-    nameNote: 'Имя закрепится за этим браузером, ваш счёт хранится под ним.',
+    nameNote: 'Без Google счёт сохранится только в этом браузере.', or: 'Или без входа:',
+    pickName: 'Как вас показывать в таблице?', save: 'Сохранить',
+    keep: 'Войдите через Google, чтобы продолжить с другого устройства и не потерять счёт.',
+    step: (n, total) => `Кейс ${n} из ${total}`, next: 'Следующий кейс',
+    allDone: 'Вы прошли все кейсы', allDoneText: (r, n) => `Верных решений: ${r} из ${n}. Новые кейсы появятся на этой же странице.`,
+    toCase: 'К текущему кейсу',
     name: 'Ваше имя для таблицы', play: 'Играть', needName: 'Введите имя.',
     score: (r, n) => `Ваш счёт: ${r} из ${n}.`, noScore: 'Вы ещё не ответили ни на один кейс.',
-    ok: 'верно', bad: 'неверно', started: 'начат', fresh: 'новый', noCases: 'Кейсов пока нет.',
+    ok: 'верно', bad: 'неверно',
     left: (n) => n ? `${n} ${plural(n, 'вопрос', 'вопроса', 'вопросов')} осталось` : 'вопросы закончились',
     fbTitle: 'Отзыв об игре', fbHint: 'Что понравилось, что раздражало, чего не хватает. Читает автор игры.',
     send: 'Отправить', thanks: 'Спасибо, отзыв сохранён.',
@@ -121,7 +128,7 @@ const TEXT = {
     said: (a, share, y, t) => `Вы ответили «${a === 'yes' ? 'да' : 'нет'}». «Да» сказали ${share}% игроков (${y} из ${t}).`,
     howCase: 'Как вам кейс?', liked: 'Понравился', disliked: 'Не понравился',
     commentHint: 'Что было интересно, что мешало, где кейс показался нечестным', sendFb: 'Отправить отзыв',
-    back: 'К списку кейсов', seen: 'Что вы видели', yourQs: 'Ваши вопросы',
+    seen: 'Что вы видели', yourQs: 'Ваши вопросы',
     noModel: 'Модель не подключена: аналитик отвечает строками из материалов по ключевым словам.',
     askTitle: 'Вопросы аналитику', yourQ: 'Ваш вопрос', noQs: 'Вопросы закончились', ask: 'Спросить', asking: 'Аналитик отвечает…',
     decision: 'Ваше решение', final: (a) => `Ответ «${a === 'yes' ? 'да' : 'нет'}» окончательный.`, confirm: 'Подтвердить', undo: 'Назад',
@@ -130,14 +137,19 @@ const TEXT = {
     serverError: 'Ошибка сервера', offline: 'Сервер игры не отвечает. Проверьте связь; из России может понадобиться VPN.',
   },
   en: {
-    brand: 'Yes or No', cases: 'Cases', top: 'Leaderboard', other: 'Русский', change: 'change',
+    brand: 'Yes or No', navCase: 'Case', navDone: 'Played', top: 'Leaderboard', other: 'Русский', change: 'change',
     intro: (n) => `These are real decisions from the past: deals, acquisitions, investments. The names are removed, the outcome is known.
       You read a short brief, ask the analyst up to ${n} questions, and answer yes or no.`,
     intro2: 'The analyst knows only what was known on that day and will not tell you about the future.',
-    nameNote: 'The name will be tied to this browser, and your score is kept under it.',
+    nameNote: 'Without Google your score is kept only in this browser.', or: 'Or play without signing in:',
+    pickName: 'What name should the leaderboard show?', save: 'Save',
+    keep: 'Sign in with Google to continue on another device and keep your score.',
+    step: (n, total) => `Case ${n} of ${total}`, next: 'Next case',
+    allDone: 'You have played every case', allDoneText: (r, n) => `Correct decisions: ${r} out of ${n}. New cases will appear on this page.`,
+    toCase: 'To the current case',
     name: 'Your player name', play: 'Play', needName: 'Enter a name.',
     score: (r, n) => `Your score: ${r} out of ${n}.`, noScore: 'You have not answered any cases yet.',
-    ok: 'correct', bad: 'wrong', started: 'started', fresh: 'new', noCases: 'No cases yet.',
+    ok: 'correct', bad: 'wrong',
     left: (n) => n ? `${n} ${n === 1 ? 'question' : 'questions'} left` : 'no questions left',
     fbTitle: 'Feedback on the game', fbHint: 'What you liked, what annoyed you, what is missing. The author reads this.',
     send: 'Send', thanks: 'Thank you, your feedback is saved.',
@@ -145,7 +157,7 @@ const TEXT = {
     said: (a, share, y, t) => `You answered ${a}. ${share}% of players said yes (${y} out of ${t}).`,
     howCase: 'How was this case?', liked: 'Liked it', disliked: 'Did not like it',
     commentHint: 'What was interesting, what got in the way, where the case felt unfair', sendFb: 'Send feedback',
-    back: 'Back to the cases', seen: 'What you saw', yourQs: 'Your questions',
+    seen: 'What you saw', yourQs: 'Your questions',
     noModel: 'No model is connected: the analyst answers with matching lines from the materials, in Russian.',
     askTitle: 'Ask the analyst', yourQ: 'Your question', noQs: 'No questions left', ask: 'Ask', asking: 'The analyst is answering…',
     decision: 'Your decision', final: (a) => `Your answer, ${a}, is final.`, confirm: 'Confirm', undo: 'Back',
@@ -156,7 +168,7 @@ const TEXT = {
 };
 let lang = localStorage.getItem('dg.lang');
 if (!TEXT[lang]) lang = (navigator.languages || [navigator.language]).some((l) => /^ru\b/i.test(l)) ? 'ru' : 'en';
-let t = TEXT[lang];
+const t = TEXT[lang];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -206,6 +218,43 @@ function md(src) {
   return out.join('\n');
 }
 
+function setPlayer(info) {
+  player = info.player;
+  viaGoogle = info.google;
+  localStorage.setItem('dg.player', player);
+  if (viaGoogle) localStorage.setItem('dg.google', '1'); else localStorage.removeItem('dg.google');
+  renderHeader();
+}
+
+function forgetPlayer() {
+  // После Google браузер получает новый ключ: следующий человек за этим компьютером не войдёт под прежним именем.
+  if (viaGoogle) { token = newToken(); localStorage.setItem('dg.token', token); }
+  player = ''; viaGoogle = false;
+  localStorage.removeItem('dg.player'); localStorage.removeItem('dg.google');
+  renderHeader();
+}
+
+// Кнопка Google рисуется скриптом Google. Не загрузился: остаётся игра без входа.
+let gsi = null;
+let onGoogle = null;
+function googleButton(box, onCredential) {
+  if (!config.googleClientId || !box) return;
+  onGoogle = onCredential;
+  gsi ||= new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = `https://accounts.google.com/gsi/client?hl=${lang}`;
+    el.onload = () => {
+      window.google.accounts.id.initialize({ client_id: config.googleClientId, callback: (r) => onGoogle(r.credential) });
+      resolve();
+    };
+    el.onerror = reject;
+    document.head.append(el);
+  });
+  gsi.then(() => {
+    window.google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'signin_with', locale: lang });
+  }).catch(() => { gsi = null; box.remove(); });
+}
+
 async function call(path, body) {
   const url = `${API}${path}${path.includes('?') ? '&' : '?'}lang=${lang}`;
   let res;
@@ -218,11 +267,10 @@ async function call(path, body) {
     throw new Error(t.offline);
   }
   const data = await res.json().catch(() => ({}));
-  if (data.code === 'nameTaken') {
-    player = '';
-    localStorage.removeItem('dg.player');
+  if (data.code === 'nameTaken' && player) {
+    viaGoogle = false;
+    forgetPlayer();
     loginError = data.error;
-    renderHeader();
     viewLogin();
   }
   if (!res.ok) throw new Error(data.error || t.serverError);
@@ -240,66 +288,111 @@ function renderHeader() {
   document.documentElement.lang = lang;
   document.title = t.brand;
   document.getElementById('brand').textContent = t.brand;
-  document.getElementById('nav-cases').textContent = t.cases;
+  document.getElementById('nav-case').textContent = t.navCase;
+  document.getElementById('nav-done').textContent = t.navDone;
   document.getElementById('nav-top').textContent = t.top;
   document.getElementById('lang').textContent = t.other;
   who.innerHTML = player ? `${esc(player)} <button class="link" id="logout">${t.change}</button>` : '';
   const b = document.getElementById('logout');
-  if (b) b.onclick = () => { player = ''; localStorage.removeItem('dg.player'); renderHeader(); route(); };
+  if (b) b.onclick = () => { forgetPlayer(); route(); };
 }
 
 function viewLogin() {
+  const withGoogle = Boolean(config.googleClientId);
   app.innerHTML = `
     <h1>${t.brand}</h1>
     <div class="card">
       <p>${t.intro(config.questionLimit)}</p>
       <p>${t.intro2}</p>
-      <p class="muted">${t.nameNote}</p>
+      ${withGoogle ? `<div id="gbtn"></div><p class="muted or">${t.or}</p>` : ''}
       <form id="login" class="row">
-        <input type="text" id="name" maxlength="24" placeholder="${t.name}" autocomplete="nickname" autofocus>
+        <input type="text" id="name" maxlength="24" placeholder="${t.name}" autocomplete="nickname">
         <button class="primary">${t.play}</button>
       </form>
       <div class="error" id="err">${esc(loginError)}</div>
+      ${withGoogle ? `<p class="muted">${t.nameNote}</p>` : ''}
     </div>`;
   loginError = '';
+  const err = document.getElementById('err');
+  nameForm((name) => call('/api/login', { player: name }));
+  googleButton(document.getElementById('gbtn'), async (credential) => {
+    try {
+      const r = await call('/api/google', { credential });
+      if (r.needName) return viewPickName(credential, r.suggest);
+      setPlayer(r);
+      route();
+    } catch (e) { err.textContent = e.message; }
+  });
+}
+
+// Форма с именем: одна для входа без Google и для первого входа через Google.
+function nameForm(submit) {
   document.getElementById('login').onsubmit = async (e) => {
     e.preventDefault();
+    const err = document.getElementById('err');
     const name = document.getElementById('name').value.trim().replace(/\s+/g, ' ');
-    if (!name) { document.getElementById('err').textContent = t.needName; return; }
+    if (!name) { err.textContent = t.needName; return; }
     const btn = e.target.querySelector('button');
     btn.disabled = true;
     try {
-      player = (await call('/api/login', { player: name })).player;
+      setPlayer(await submit(name));
+      route();
     } catch (e2) {
       btn.disabled = false;
-      document.getElementById('err').textContent = e2.message;
-      return;
+      err.textContent = e2.message;
     }
-    localStorage.setItem('dg.player', player);
-    renderHeader();
-    route();
   };
 }
 
-async function viewList() {
-  const { cases } = await call('/api/cases?player=' + encodeURIComponent(player));
-  const done = cases.filter((c) => c.status === 'done');
-  const right = done.filter((c) => c.correct).length;
-  const score = done.length ? t.score(right, done.length) : t.noScore;
-  const chip = (c) => c.status === 'done'
-    ? (c.correct ? `<span class="chip ok">${t.ok}</span>` : `<span class="chip bad">${t.bad}</span>`)
-    : c.status === 'open' ? `<span class="chip">${t.started}, ${t.left(c.questionsLeft)}</span>` : `<span class="chip">${t.fresh}</span>`;
+function viewPickName(credential, suggest) {
   app.innerHTML = `
-    <h1>${t.cases}</h1>
-    <p class="muted">${score}</p>
-    <div class="list">${cases.map((c) => `<a href="#/case/${esc(c.id)}"><span class="t">${esc(c.title)}</span>${chip(c)}</a>`).join('') ||
-      `<p>${t.noCases}</p>`}</div>
+    <h1>${t.pickName}</h1>
+    <div class="card">
+      <form id="login" class="row">
+        <input type="text" id="name" maxlength="24" placeholder="${t.name}" value="${esc(suggest)}" autocomplete="nickname">
+        <button class="primary">${t.save}</button>
+      </form>
+      <div class="error" id="err"></div>
+    </div>`;
+  nameForm((name) => call('/api/google', { credential, player: name }));
+}
+
+async function viewNext() {
+  const r = await call('/api/next?player=' + encodeURIComponent(player));
+  if (r.case) return drawCase(r.case, t.step(r.done + 1, r.total));
+  app.innerHTML = `<h1>${t.allDone}</h1><div class="card"><p>${t.allDoneText(r.right, r.total)}</p></div>${gameFeedback()}`;
+  bindGameFeedback();
+}
+
+async function viewDone() {
+  const { cases, total } = await call('/api/cases?player=' + encodeURIComponent(player));
+  const right = cases.filter((c) => c.correct).length;
+  const chip = (c) => c.correct ? `<span class="chip ok">${t.ok}</span>` : `<span class="chip bad">${t.bad}</span>`;
+  app.innerHTML = `
+    <h1>${t.navDone}</h1>
+    <p class="muted">${cases.length ? t.score(right, cases.length) : t.noScore}</p>
+    <div class="list">${cases.map((c) => `<a href="#/case/${esc(c.id)}"><span class="t">${esc(c.title)}</span>${chip(c)}</a>`).reverse().join('')}</div>
+    ${cases.length < total ? `<p><a href="#/">${t.toCase}</a></p>` : ''}
+    ${config.googleClientId && !viaGoogle ? `<div class="card"><p>${t.keep}</p><div id="gbtn"></div><div class="error" id="err"></div></div>` : ''}
+    ${gameFeedback()}`;
+  bindGameFeedback();
+  googleButton(document.getElementById('gbtn'), async (credential) => {
+    try {
+      setPlayer(await call('/api/google', { credential, player }));
+      route();
+    } catch (e) { const err = document.getElementById('err'); if (err) err.textContent = e.message; }
+  });
+}
+
+const gameFeedback = () => `
     <div class="card">
       <h2>${t.fbTitle}</h2>
       <p class="muted">${t.fbHint}</p>
       <textarea id="game-fb" maxlength="2000" rows="3"></textarea>
       <button id="send-game-fb">${t.send}</button> <span class="muted" id="game-fb-note"></span>
     </div>`;
+
+function bindGameFeedback() {
   document.getElementById('send-game-fb').onclick = async () => {
     const box = document.getElementById('game-fb');
     const note = document.getElementById('game-fb-note');
@@ -316,9 +409,9 @@ async function viewCase(id) {
   drawCase(c);
 }
 
-function drawCase(c) {
+function drawCase(c, step = '') {
   const qa = c.qa.map((x) => `<p class="q">${esc(x.q)}</p><div class="a">${md(x.a)}</div>`).join('');
-  let html = `<h1>${esc(c.title)}</h1>`;
+  let html = `${step ? `<p class="muted">${step}</p>` : ''}<h1>${esc(c.title)}</h1>`;
   if (c.answer) {
     const s = c.stats;
     const share = s.total ? Math.round((100 * s.yes) / s.total) : 0;
@@ -337,11 +430,12 @@ function drawCase(c) {
         <textarea id="comment" maxlength="2000" rows="3" placeholder="${t.commentHint}">${esc(c.comment || '')}</textarea>
         <button id="send-comment">${t.sendFb}</button> <span class="muted" id="fb-note"></span>
       </div>
-      <p><a href="#/">${t.back}</a></p>
+      <p><button class="primary" id="next">${t.next}</button></p>
       <h2>${t.seen}</h2>
       <div class="card">${md(c.brief)}</div>
       ${qa ? `<div class="card qa"><h2>${t.yourQs}</h2>${qa}</div>` : ''}`;
     app.innerHTML = html;
+    document.getElementById('next').onclick = () => { location.hash = '#/'; window.scrollTo({ top: 0 }); };
     const note = document.getElementById('fb-note');
     document.querySelectorAll('button.rate').forEach((b) => {
       b.onclick = async () => {
@@ -402,7 +496,7 @@ function drawCase(c) {
       const r = await call('/api/ask', { id: c.id, player, question });
       c.qa.push({ q: question, a: r.answer });
       c.questionsLeft = r.questionsLeft;
-      drawCase(c);
+      drawCase(c, step);
       const q = document.getElementById('q');
       if (q && !q.disabled) q.focus();
     } catch (e2) {
@@ -421,7 +515,9 @@ function drawCase(c) {
     document.getElementById('back').onclick = () => { decide.innerHTML = first; bind(); };
     document.getElementById('go').onclick = async () => {
       try {
-        drawCase(await call('/api/answer', { id: c.id, player, answer: a }));
+        const r = await call('/api/answer', { id: c.id, player, answer: a });
+        history.replaceState(null, '', `#/case/${c.id}`); // чтобы разбор пережил перезагрузку, а «#/» вёл дальше
+        drawCase(r);
         window.scrollTo({ top: 0 });
       } catch (e2) { err.textContent = e2.message; }
     };
@@ -448,19 +544,17 @@ async function route() {
     const m = hash.match(/^\/case\/(\d+)$/);
     if (m) await viewCase(m[1]);
     else if (hash === '/top') await viewTop();
-    else await viewList();
+    else if (hash === '/done') await viewDone();
+    else await viewNext();
   } catch (e) {
     if (!player) return; // имя занято: уже показан вход
-    app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><p><a href="#/">${t.back}</a></p></div>`;
+    app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><p><a href="#/">${t.toCase}</a></p></div>`;
   }
 }
 
 document.getElementById('lang').onclick = () => {
-  lang = lang === 'ru' ? 'en' : 'ru';
-  t = TEXT[lang];
-  localStorage.setItem('dg.lang', lang);
-  renderHeader();
-  route();
+  localStorage.setItem('dg.lang', lang === 'ru' ? 'en' : 'ru');
+  location.reload(); // кнопка Google меняет язык только вместе со страницей
 };
 window.addEventListener('hashchange', route);
 (async () => {
