@@ -80,6 +80,30 @@
   .right { text-align: right; }
   .or { margin: 16px 0 10px; }
   #gbtn { min-height: 44px; }
+  /* Телефон: меньше полей и шапка в две короткие строки, чтобы текст кейса начинался выше. */
+  @media (max-width: 600px) {
+    body { font-size: 16px; line-height: 1.5; }
+    .bar { padding: 8px 14px; gap: 4px 14px; }
+    .brand { font-size: 17px; }
+    nav { order: 3; width: 100%; display: flex; gap: 18px; font-size: 15.5px; }
+    nav a { margin-left: 0; padding: 4px 0; }
+    .who, #lang { font-size: 14px; }
+    main { padding: 14px 12px 24px; }
+    footer { padding: 0 12px 32px; }
+    h1 { font-size: 21px; margin-bottom: 12px; }
+    h2 { font-size: 17.5px; margin: 20px 0 6px; }
+    h3 { font-size: 16px; margin: 16px 0 4px; }
+    ul, ol { padding-left: 18px; }
+    li { margin-bottom: 4px; }
+    .card { padding: 14px 14px; border-radius: 8px; margin-bottom: 12px; }
+    table { font-size: 14px; }
+    th, td { padding: 5px 7px; }
+    .list a { padding: 12px 14px; }
+    #login input { flex-basis: 100%; }
+    #login button { flex: 1; }
+    .decide { gap: 10px; }
+    .decide button.big { flex: 1; padding: 14px 0; }
+  }
 </style>
 </head>
 <body>
